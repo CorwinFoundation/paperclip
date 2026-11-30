@@ -35,11 +35,29 @@ def classify(status):
 def probe(env, opener):
     base = env.get('QA_BAC_URL', '').rstrip('/')
     token = env.get('QA_BAC_TOKEN', '')
-    url = urllib.parse.urlsplit(base)
-    if (url.scheme != 'https' or not url.hostname or url.username or url.password
-            or url.query or url.fragment or url.path not in ('', '/') or not token
-            or '\r' in token or '\n' in token):
-        return {'classification': 'configuration_refused', 'http_status': None}
+    flags = {'url_present': bool(base), 'credential_present': bool(token)}
+    reasons = []
+    try:
+        url = urllib.parse.urlsplit(base)
+        flags.update(https_scheme=url.scheme == 'https', hostname_present=bool(url.hostname),
+                     base_path_present=url.path not in ('', '/'))
+        for refused, reason in (
+                (url.scheme != 'https', 'https_required'),
+                (not url.hostname, 'hostname_missing'),
+                (bool(url.username or url.password), 'userinfo_present'),
+                (bool(url.query), 'query_present'),
+                (bool(url.fragment), 'fragment_present')):
+            if refused:
+                reasons.append(reason)
+    except ValueError:
+        reasons.append('url_parse_failed')
+    if not token:
+        reasons.append('credential_missing')
+    if '\r' in token or '\n' in token:
+        reasons.append('credential_header_invalid')
+    if reasons:
+        return {'classification': 'configuration_refused', 'http_status': None,
+                'configuration_flags': flags, 'refusal_reasons': reasons}
     request = urllib.request.Request(base + ROUTE,
         headers={'Authorization': 'Bearer ' + token}, method='GET')
     try:

@@ -27,10 +27,31 @@ class Tests(unittest.TestCase):
             self.assertEqual(timeout, 15)
         self.assertIn('ambiguous', m.classify(403))
     def test_invalid_configuration_never_sends(self):
-        for url in ('http://gateway.example', 'https://u:p@gateway.example', 'https://gateway.example/x', 'https://gateway.example?secret=x'):
+        for url in ('http://gateway.example', 'https://u:p@gateway.example', 'https://gateway.example?secret=x'):
             f = Fake(200)
             self.assertEqual(m.probe({'QA_BAC_URL': url, 'QA_BAC_TOKEN': 'SECRET'}, f)['classification'], 'configuration_refused')
             self.assertFalse(f.calls)
+    def test_base_path_matches_worker_construction(self):
+        f = Fake(403)
+        result = m.probe({'QA_BAC_URL': 'https://gateway.example/private/SECRET/', 'QA_BAC_TOKEN': 'SECRET'}, f)
+        self.assertEqual(f.calls[0][0].full_url, 'https://gateway.example/private/SECRET' + m.ROUTE)
+        self.assertEqual(result['http_status'], 403)
+        self.assertNotIn('SECRET', str(result))
+    def test_bounded_refusal_reasons(self):
+        cases = [
+            ({'QA_BAC_URL': 'https://gateway.example'}, 'credential_missing'),
+            ({'QA_BAC_URL': 'https://[SECRET', 'QA_BAC_TOKEN': 'SECRET'}, 'url_parse_failed'),
+            ({'QA_BAC_URL': 'http://gateway.example', 'QA_BAC_TOKEN': 'SECRET\n'}, 'credential_header_invalid'),
+        ]
+        for env, reason in cases:
+            with self.subTest(reason=reason):
+                f = Fake(200)
+                result = m.probe(env, f)
+                self.assertIn(reason, result['refusal_reasons'])
+                self.assertNotIn('SECRET', str(result))
+                self.assertNotIn('gateway.example', str(result))
+                self.assertEqual(result['configuration_flags']['credential_present'], bool(env.get('QA_BAC_TOKEN')))
+                self.assertFalse(f.calls)
     def test_redirect_is_not_followed(self):
         self.assertIsNone(m.NoRedirect().redirect_request(None, None, 302, '', {}, 'https://other.example'))
     def test_transport_exception_is_sanitized(self):
