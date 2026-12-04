@@ -619,3 +619,14 @@ export {
   type SetPluginState,
   type ListPluginState,
 } from "./plugin.js";
+export {
+  OPERATOR_IDENTITY_MAX_TTL_MS,
+  operatorIdentityRequestSchema,
+  operatorIdentityClaimSchema,
+  operatorIdentityResultSchema,
+  parseOperatorIdentityRequest,
+  assertOperatorIdentityBinding,
+  type OperatorIdentityRequest,
+  type OperatorIdentityResult,
+  type OperatorSessionBinding,
+} from "./operator-identity.js";
