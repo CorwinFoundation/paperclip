@@ -39,6 +39,27 @@ describe("operator identity routes", () => {
     expect((await request(f.app).post(base).send({})).status).toBe(404);
     expect(f.service.request).not.toHaveBeenCalled();
   });
+  it("fails closed when the application has no connection resolver", async () => {
+    const app = express();
+    app.use(express.json(), (req, _res, next) => {
+      req.actor = { type: "agent", companyId, agentId: "requester", source: "agent_key" };
+      next();
+    });
+    app.use("/api", operatorIdentityRoutes({} as Db));
+    app.use((err: { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+      res.sendStatus(err.status ?? 500);
+    });
+    expect((await request(app).post(`/api${base}`).send({})).status).toBe(404);
+  });
+  it.each(["companyId", "connectionId"])("rejects a provisioned binding with a mismatched %s", async field => {
+    const f = fixture();
+    const connection = await f.resolve();
+    connection.binding[field as "companyId" | "connectionId"] = requestId;
+    f.resolve.mockResolvedValue(connection);
+    expect((await request(f.app).post(base).send({})).status).toBe(403);
+    expect(f.service.request).not.toHaveBeenCalled();
+    expect(f.log).not.toHaveBeenCalled();
+  });
   it("creates a scoped request and records only connection metadata", async () => {
     const f = fixture();
     const body = { operation: "identity.v1", requestId, expiresAt: new Date(Date.now() + 30000).toISOString() };
