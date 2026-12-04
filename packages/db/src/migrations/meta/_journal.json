@@ -897,6 +897,13 @@
       "when": 1784752500000,
       "tag": "0131_release_evidence_active_grant_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1796403122442,
+      "tag": "0132_operator_identity_requests",
+      "breakpoints": true
     }
   ]
 }
