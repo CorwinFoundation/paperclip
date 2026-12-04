@@ -48,4 +48,17 @@ describe("identity-only single-attempt worker", () => {
     await expect(runOperatorIdentityOnce(request, t, () => 1_000)).rejects.toThrow();
     expect(t.complete).not.toHaveBeenCalled();
   });
+  it.each([
+    { windowsSessionId: 0 },
+    { logonId: "S-1-5-5-0-1234" },
+    { userSid: "operator" },
+    { hostname: "host\\path" },
+  ])("rejects unusable native identity %j before submission", async (invalid) => {
+    const t = fixture();
+    t.collectIdentity.mockResolvedValue({ ...identity, ...invalid });
+    await expect(runOperatorIdentityOnce(request, t, () => 1_000)).rejects.toThrow();
+    expect(t.complete).not.toHaveBeenCalled();
+    expect(t.collectIdentity).toHaveBeenCalledTimes(1);
+  });
+
 });
