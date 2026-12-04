@@ -1438,3 +1438,14 @@ export {
   adapterRegistrySchema,
   type AdapterRegistryEntryParsed,
 } from "./validators/adapter-registry.js";
+export {
+  OPERATOR_IDENTITY_MAX_TTL_MS,
+  operatorIdentityRequestSchema,
+  operatorIdentityClaimSchema,
+  operatorIdentityResultSchema,
+  parseOperatorIdentityRequest,
+  assertOperatorIdentityBinding,
+  type OperatorIdentityRequest,
+  type OperatorIdentityResult,
+  type OperatorSessionBinding,
+} from "./validators/operator-identity.js";
