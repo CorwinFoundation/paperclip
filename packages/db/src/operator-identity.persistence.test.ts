@@ -19,7 +19,7 @@ it("persists single-use claims and leaves competing rows unchanged across servic
   await client`insert into companies (id, name, issue_prefix) values (${companyId}, 'identity fixture', 'IDENTITY')`;
   const scope = { companyId, connectionId: "fixture-connection", transportActorId: "fixture-actor" };
   const service = operatorIdentityService(db);
-  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   for (const requestId of ids) await service.request(scope, "fixture-requester", {
     operation: "identity.v1", requestId, expiresAt: new Date(Date.now() + 55_000).toISOString(),
   });
@@ -39,6 +39,11 @@ it("persists single-use claims and leaves competing rows unchanged across servic
   const binding = { ...scope, requiredHostname: result.hostname, requiredUserSid: result.userSid, requiredWindowsSessionId: 2, requiredLogonId: "0x1234" };
   await restored.complete(scope, binding, result);
   await expect(restored.complete(scope, binding, result)).rejects.toMatchObject({ status: 409 });
+  await restored.claim(scope, ids[3]);
+  await client`update operator_identity_requests set expires_at = now() - interval '1 second' where id = ${ids[3]}`;
+  await expect(restored.complete(scope, binding, { ...result, requestId: ids[3] })).rejects.toMatchObject({ status: 409 });
+  const expired = await client`select state, result from operator_identity_requests where id = ${ids[3]}`;
+  expect(expired[0]).toEqual({ state: "claimed", result: null });
   const completed = await client`select state, result from operator_identity_requests where id = ${ids[0]}`;
   expect(completed[0]).toEqual({ state: "completed", result });
   expect(await client`select * from operator_identity_requests where id = ${ids[1]}`).toEqual(before);
