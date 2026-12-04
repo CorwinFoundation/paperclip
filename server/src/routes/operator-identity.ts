@@ -18,7 +18,7 @@ export type OperatorIdentityConnectionResolver = (
 
 export function operatorIdentityRoutes(
   db: Db,
-  resolveConnection: OperatorIdentityConnectionResolver,
+  resolveConnection: OperatorIdentityConnectionResolver = async () => null,
   service = operatorIdentityService(db),
   recordActivity = logActivity,
 ) {

@@ -14,6 +14,7 @@ import { healthRoutes } from "./routes/health.js";
 import { companyRoutes } from "./routes/companies.js";
 import { companySkillRoutes } from "./routes/company-skills.js";
 import { teamsCatalogRoutes } from "./routes/teams-catalog.js";
+import { operatorIdentityRoutes, type OperatorIdentityConnectionResolver } from "./routes/operator-identity.js";
 import { agentRoutes } from "./routes/agents.js";
 import { projectRoutes } from "./routes/projects.js";
 import { issueRoutes } from "./routes/issues.js";
@@ -156,6 +157,8 @@ export async function createApp(
     pluginWorkerManager?: PluginWorkerManager;
     betterAuthHandler?: express.RequestHandler;
     resolveSession?: (req: ExpressRequest) => Promise<BetterAuthSessionResult | null>;
+    // Trusted provisioning only; absence leaves identity operations unavailable.
+    resolveOperatorIdentityConnection?: OperatorIdentityConnectionResolver;
     recoveryMode?: boolean;
   },
 ) {
@@ -226,6 +229,7 @@ export async function createApp(
   api.use(companySkillRoutes(db));
   api.use(teamsCatalogRoutes(db));
   api.use(agentRoutes(db, { pluginWorkerManager: workerManager }));
+  api.use(operatorIdentityRoutes(db, opts.resolveOperatorIdentityConnection));
   api.use(assetRoutes(db, opts.storageService));
   api.use(releaseEvidenceRoutes(db, opts.storageService));
   api.use(projectRoutes(db));
