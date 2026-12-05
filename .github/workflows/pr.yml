@@ -129,7 +129,7 @@ jobs:
   general_tests:
     name: General tests (${{ matrix.group_label }})
     needs: [policy]
-        runs-on: ${{ fromJSON(vars.BACKBOND_LOCAL_DOCKER == 'true' && github.repository == 'CorwinFoundation/paperclip' && (github.actor == 'CorwinFoundation' || github.actor == 'backbond-qa') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('[\"self-hosted\",\"linux\",\"x64\",\"backbond-build\",\"bb-{0}-{1}-general_tests-{2}\"]', github.run_id, github.run_attempt, matrix.group_label) || '[\"ubuntu-latest\"]') }}
+    runs-on: ${{ fromJSON(vars.BACKBOND_LOCAL_DOCKER == 'true' && github.repository == 'CorwinFoundation/paperclip' && (github.actor == 'CorwinFoundation' || github.actor == 'backbond-qa') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('["self-hosted","linux","x64","backbond-build","bb-{0}-{1}-general_tests-{2}"]', github.run_id, github.run_attempt, matrix.group_label) || '["ubuntu-latest"]') }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -226,7 +226,7 @@ jobs:
   verify_serialized_server:
     name: Verify serialized server suites (${{ matrix.shard_label }})
     needs: [policy]
-        runs-on: ${{ fromJSON(vars.BACKBOND_LOCAL_DOCKER == 'true' && github.repository == 'CorwinFoundation/paperclip' && (github.actor == 'CorwinFoundation' || github.actor == 'backbond-qa') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('[\"self-hosted\",\"linux\",\"x64\",\"backbond-build\",\"bb-{0}-{1}-verify_serialized_server-{2}\"]', github.run_id, github.run_attempt, matrix.runner_label) || '[\"ubuntu-latest\"]') }}
+    runs-on: ${{ fromJSON(vars.BACKBOND_LOCAL_DOCKER == 'true' && github.repository == 'CorwinFoundation/paperclip' && (github.actor == 'CorwinFoundation' || github.actor == 'backbond-qa') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('["self-hosted","linux","x64","backbond-build","bb-{0}-{1}-verify_serialized_server-{2}"]', github.run_id, github.run_attempt, matrix.runner_label) || '["ubuntu-latest"]') }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
