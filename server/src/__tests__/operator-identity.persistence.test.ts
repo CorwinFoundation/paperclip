@@ -1,20 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, expect, it } from "vitest";
-import postgres from "postgres";
-import { drizzle } from "drizzle-orm/postgres-js";
-import { startEmbeddedPostgresTestDatabase } from "../../../packages/db/src/test-embedded-postgres.js";
+import { createDb, startEmbeddedPostgresTestDatabase } from "@paperclipai/db";
 import { operatorIdentityService } from "../services/operator-identity.js";
-import type { Db } from "@paperclipai/db";
 
 let cleanup: (() => Promise<void>) | undefined;
-let client: ReturnType<typeof postgres> | undefined;
+let client: ReturnType<typeof createDb>["$client"] | undefined;
 afterAll(async () => { await client?.end(); await cleanup?.(); });
 
 it("persists single-use claims and leaves competing rows unchanged across service restoration", async () => {
   const database = await startEmbeddedPostgresTestDatabase("paperclip-identity-proof-");
   cleanup = database.cleanup;
-  client = postgres(database.connectionString, { max: 4, onnotice: () => {} });
-  const db = drizzle(client) as unknown as Db;
+  const db = createDb(database.connectionString);
+  client = db.$client;
   const companyId = randomUUID();
   await client`insert into companies (id, name, issue_prefix) values (${companyId}, 'identity fixture', 'IDENTITY')`;
   const scope = { companyId, connectionId: "fixture-connection", transportActorId: "fixture-actor" };
