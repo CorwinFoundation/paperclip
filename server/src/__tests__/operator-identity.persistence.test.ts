@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, expect, it } from "vitest";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { startEmbeddedPostgresTestDatabase } from "./test-embedded-postgres.js";
-import { operatorIdentityService } from "../../../server/src/services/operator-identity.js";
+import { startEmbeddedPostgresTestDatabase } from "../../../packages/db/src/test-embedded-postgres.js";
+import { operatorIdentityService } from "../services/operator-identity.js";
 import type { Db } from "@paperclipai/db";
 
 let cleanup: (() => Promise<void>) | undefined;
