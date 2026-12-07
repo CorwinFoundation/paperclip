@@ -7,6 +7,7 @@ import type { DeploymentExposure, DeploymentMode } from "@paperclipai/shared";
 import type { StorageService } from "./storage/types.js";
 import { httpLogger, errorHandler } from "./middleware/index.js";
 import { actorMiddleware } from "./middleware/auth.js";
+import { localAgentWriteGuard, parseLocalTrustedBoardUids } from "./middleware/local-agent-write-guard.js";
 import { boardMutationGuard } from "./middleware/board-mutation-guard.js";
 import { privateHostnameGuard, resolvePrivateHostnameAllowSet } from "./middleware/private-hostname-guard.js";
 import { applyTrustProxy, parseTrustProxyEnv } from "./middleware/trust-proxy.js";
@@ -199,6 +200,10 @@ export async function createApp(
       resolveSession: opts.resolveSession,
     }),
   );
+  if (opts.deploymentMode === "local_trusted") {
+    const trustedBoardUids = parseLocalTrustedBoardUids(process.env.PAPERCLIP_LOCAL_TRUSTED_BOARD_UIDS, opts.bindHost);
+    if (trustedBoardUids) app.use("/api", localAgentWriteGuard(db, trustedBoardUids));
+  }
   app.use("/api/auth", authRoutes(db));
   if (opts.betterAuthHandler) {
     app.all("/api/auth/{*authPath}", opts.betterAuthHandler);
