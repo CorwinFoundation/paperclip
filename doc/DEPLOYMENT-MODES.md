@@ -47,6 +47,12 @@ Paperclip now treats **bind** as a separate concern from auth:
 - no human login flow
 - optimized for fastest local startup
 
+### Separate local Board and agent writes on Linux
+
+For a shared Linux host, set `PAPERCLIP_LOCAL_TRUSTED_BOARD_UIDS` to the comma-separated operating-system UIDs of the trusted Board clients and protected proxies. The server must bind to `127.0.0.1` and be able to read the caller's process tree and IPv4 socket table in procfs. The configured UIDs must exclude the Paperclip runtime user. For example, enter the service UIDs of the Founder bridge and the authenticated reverse proxy.
+
+In this mode the server verifies the actual client socket for each API mutation. Other local callers must authenticate as the agent that owns the active run and connect from that run's process tree. The standard helper supplies the agent bearer token and run ID. Missing credentials, a different agent's credentials, and an unverified connection receive HTTP 401. Keep the network proxy's existing authentication and restrict the trusted UIDs to the intended services. Reads and `authenticated` deployments keep their existing authentication behavior.
+
 ## `authenticated + private`
 
 - login required
