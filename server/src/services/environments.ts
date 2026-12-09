@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
-import { environmentLeases, environments } from "@paperclipai/db";
+import { companies, environmentLeases, environments } from "@paperclipai/db";
 import {
   ENVIRONMENT_DRIVERS,
   ENVIRONMENT_LEASE_CLEANUP_STATUSES,
@@ -188,7 +188,7 @@ export function environmentService(db: Db) {
      * Idempotently ensure a managed Kubernetes sandbox environment exists for a
      * company, configured from instance/operator-supplied config. Mirrors
      * `ensureLocalEnvironment`, but there is no DB unique index for sandbox
-     * drivers, so idempotency is by metadata marker + driver lookup.
+     * drivers. A company-row lock serializes the marker + driver lookup/create.
      *
      * The environment is `driver: "sandbox"` with `config.provider:
      * "kubernetes"` so it resolves to the first-party Kubernetes sandbox
@@ -199,89 +199,68 @@ export function environmentService(db: Db) {
       companyId: string,
       config: KubernetesEnvironmentConfigInput,
     ): Promise<Environment> => {
-      const desiredConfig: Record<string, unknown> = {
-        ...config,
-        provider: KUBERNETES_PROVIDER_KEY,
-      };
-      const desiredMetadata: Record<string, unknown> = {
-        managedByPaperclip: true,
-        [KUBERNETES_MANAGED_MARKER]: true,
-      };
+      return db.transaction(async (tx) => {
+        // Lock the stable company row before reading or creating its managed
+        // environment so concurrent callers, including other processes, agree.
+        await tx.select({ id: companies.id }).from(companies)
+          .where(eq(companies.id, companyId)).for("update");
+        const desiredConfig: Record<string, unknown> = {
+          ...config,
+          provider: KUBERNETES_PROVIDER_KEY,
+        };
+        const desiredMetadata: Record<string, unknown> = {
+          managedByPaperclip: true,
+          [KUBERNETES_MANAGED_MARKER]: true,
+        };
 
-      const existing = await db
-        .select()
-        .from(environments)
-        .where(and(eq(environments.companyId, companyId), eq(environments.driver, "sandbox")))
-        .then((rows) =>
-          rows.find(
-            (row) =>
-              (row.metadata as Record<string, unknown> | null)?.[KUBERNETES_MANAGED_MARKER] === true,
-          ) ?? null,
-        );
+        const existing = await tx
+          .select()
+          .from(environments)
+          .where(and(eq(environments.companyId, companyId), eq(environments.driver, "sandbox")))
+          .then((rows) =>
+            rows.find(
+              (row) =>
+                (row.metadata as Record<string, unknown> | null)?.[KUBERNETES_MANAGED_MARKER] === true,
+            ) ?? null,
+          );
 
-      const now = new Date();
-      if (existing) {
-        const updated = await db
-          .update(environments)
-          .set({
-            config: desiredConfig,
-            metadata: { ...(existing.metadata ?? {}), ...desiredMetadata },
+        const now = new Date();
+        if (existing) {
+          const updated = await tx
+            .update(environments)
+            .set({
+              config: desiredConfig,
+              metadata: { ...(existing.metadata ?? {}), ...desiredMetadata },
+              status: "active",
+              updatedAt: now,
+            })
+            .where(eq(environments.id, existing.id))
+            .returning()
+            .then((rows) => rows[0] ?? existing);
+          return toEnvironment(updated);
+        }
+
+        const row = await tx
+          .insert(environments)
+          .values({
+            companyId,
+            name: DEFAULT_KUBERNETES_ENVIRONMENT_NAME,
+            description: DEFAULT_KUBERNETES_ENVIRONMENT_DESCRIPTION,
+            driver: "sandbox",
             status: "active",
+            config: desiredConfig,
+            metadata: desiredMetadata,
+            createdAt: now,
             updatedAt: now,
           })
-          .where(eq(environments.id, existing.id))
           .returning()
-          .then((rows) => rows[0] ?? existing);
-        return toEnvironment(updated);
-      }
+          .then((rows) => rows[0] ?? null);
+        if (!row) {
+          throw new Error("Failed to ensure kubernetes environment");
+        }
 
-      const row = await db
-        .insert(environments)
-        .values({
-          companyId,
-          name: DEFAULT_KUBERNETES_ENVIRONMENT_NAME,
-          description: DEFAULT_KUBERNETES_ENVIRONMENT_DESCRIPTION,
-          driver: "sandbox",
-          status: "active",
-          config: desiredConfig,
-          metadata: desiredMetadata,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning()
-        .then((rows) => rows[0] ?? null);
-      if (!row) {
-        throw new Error("Failed to ensure kubernetes environment");
-      }
-
-      // Concurrency: the schema's (companyId, driver) unique index is partial
-      // on driver='local' only, so there is no DB constraint stopping two
-      // simultaneous callers (e.g. concurrent heartbeats lazily provisioning a
-      // new company) from both inserting a managed k8s row. Until a partial
-      // unique index on (companyId, driver) WHERE the managed marker exists is
-      // added via migration (the proper long-term fix), converge here: re-read,
-      // deterministically prefer the oldest managed row, and delete our own
-      // insert if it lost the race. Both racers compute the same winner, so
-      // duplicates self-heal instead of persisting.
-      const winner = await db
-        .select()
-        .from(environments)
-        .where(and(eq(environments.companyId, companyId), eq(environments.driver, "sandbox")))
-        .orderBy(asc(environments.createdAt), asc(environments.id))
-        .then(
-          (rows) =>
-            rows.find(
-              (candidate) =>
-                (candidate.metadata as Record<string, unknown> | null)?.[
-                  KUBERNETES_MANAGED_MARKER
-                ] === true,
-            ) ?? null,
-        );
-      if (winner && winner.id !== row.id) {
-        await db.delete(environments).where(eq(environments.id, row.id));
-        return toEnvironment(winner);
-      }
-      return toEnvironment(row);
+        return toEnvironment(row);
+      });
     },
 
     /**
