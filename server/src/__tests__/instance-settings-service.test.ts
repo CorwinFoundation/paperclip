@@ -24,7 +24,24 @@ describe("instance settings service", () => {
       autoRestartDevServerWhenIdle: true,
       enableIssueGraphLivenessAutoRecovery: true,
       issueGraphLivenessAutoRecoveryLookbackHours: 48,
+      enableProductivityReview: true,
     });
+  });
+
+  it("defaults enableProductivityReview to true for empty and legacy stored settings", () => {
+    // Back-compat: instances persisted before the flag existed must keep
+    // creating productivity reviews unless the flag is explicitly set false.
+    expect(normalizeExperimentalSettings(undefined).enableProductivityReview).toBe(true);
+    expect(normalizeExperimentalSettings({}).enableProductivityReview).toBe(true);
+    expect(
+      normalizeExperimentalSettings({ enableStreamlinedLeftNavigation: true }).enableProductivityReview,
+    ).toBe(true);
+  });
+
+  it("respects an explicit enableProductivityReview=false (the switch-off)", () => {
+    expect(
+      normalizeExperimentalSettings({ enableProductivityReview: false }).enableProductivityReview,
+    ).toBe(false);
   });
 
   it("defaults enableConferenceRoomChat to false for empty and legacy stored settings", () => {
